@@ -52,6 +52,8 @@ or stored in the repository.
 2. Run tests with `npm test`.
 
 The Express API includes `GET /api/health`.
+Requests are logged as JSON with the method, path, status, and response time.
+Authorization headers and request bodies are not logged.
 `.env` is ignored by Git; `.env.example` documents variables to configure as
 the application features are implemented.
 

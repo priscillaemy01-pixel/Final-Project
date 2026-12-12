@@ -5,9 +5,11 @@ const { router: userRoutes } = require('./routes/users');
 const watchlistRoutes = require('./routes/watchlist');
 const errorHandler = require('./middleware/errorHandler');
 const notFound = require('./middleware/notFound');
+const requestLogger = require('./middleware/requestLogger');
 
 const app = express();
 
+app.use(requestLogger);
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => {
