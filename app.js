@@ -1,23 +1,25 @@
+const express = require('express');
+const authRoutes = require('./routes/auth');
+const animeRoutes = require('./routes/anime');
+const { router: userRoutes } = require('./routes/users');
+const watchlistRoutes = require('./routes/watchlist');
 const errorHandler = require('./middleware/errorHandler');
 const notFound = require('./middleware/notFound');
 
-function sendJson(res, statusCode, body) {
-  res.writeHead(statusCode, { 'Content-Type': 'application/json; charset=utf-8' });
-  res.end(JSON.stringify(body));
-}
+const app = express();
 
-function app(req, res) {
-  try {
-    const url = new URL(req.url, 'http://localhost');
+app.use(express.json({ limit: '100kb' }));
 
-    if (req.method === 'GET' && url.pathname === '/api/health') {
-      return sendJson(res, 200, { status: 'ok' });
-    }
+app.get('/api/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
 
-    return notFound(req, res);
-  } catch (error) {
-    return errorHandler(error, res);
-  }
-}
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/anime', animeRoutes);
+app.use('/api/watchlist', watchlistRoutes);
+
+app.use(notFound);
+app.use(errorHandler);
 
 module.exports = app;

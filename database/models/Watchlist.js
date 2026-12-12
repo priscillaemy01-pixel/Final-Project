@@ -32,7 +32,14 @@ module.exports = (sequelize, DataTypes) => sequelize.define(
     isFavorite: {
       type: DataTypes.BOOLEAN,
       allowNull: false,
-      defaultValue: false
+      defaultValue: false,
+      validate: {
+        isBoolean(value) {
+          if (typeof value !== 'boolean') {
+            throw new Error('Favorite status must be a boolean.');
+          }
+        }
+      }
     }
   },
   {

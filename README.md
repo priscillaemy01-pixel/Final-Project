@@ -10,7 +10,7 @@ database/models User, Anime, and Watchlist models
 middleware/     HTTP middleware helpers
 routes/         API route modules
 test/           Automated tests
-app.js          HTTP application handler
+app.js          Express application
 server.js       Server entry point
 ```
 
@@ -51,7 +51,29 @@ or stored in the repository.
 1. Start the server with `npm start`.
 2. Run tests with `npm test`.
 
-The starter API uses Node.js built-ins and includes `GET /api/health`.
-The `routes/` folder is ready for auth, anime, and watchlist route modules.
+The Express API includes `GET /api/health`.
 `.env` is ignored by Git; `.env.example` documents variables to configure as
 the application features are implemented.
+
+## API routes
+
+| Method | Route | Access |
+| --- | --- | --- |
+| POST | `/api/auth/register` | Public |
+| POST | `/api/auth/login` | Public |
+| GET | `/api/anime` | Public |
+| GET | `/api/anime/:id` | Public |
+| POST | `/api/anime` | Admin |
+| PUT, DELETE | `/api/anime/:id` | Admin |
+| POST | `/api/users` | Public registration |
+| GET | `/api/users` | Admin |
+| GET | `/api/users/me` | Authenticated |
+| GET, PUT, DELETE | `/api/users/:id` | Owner or admin |
+| GET | `/api/watchlist` and `/api/watchlist/:id` | Authenticated owner |
+| POST | `/api/watchlist` | Authenticated |
+| PUT, DELETE | `/api/watchlist/:id` | Entry owner |
+
+Send JWTs as `Authorization: Bearer <token>`. New registrations always receive
+the `user` role; promote administrator accounts through a trusted database
+setup process. Successful creates return `201`, updates return `200`, deletes
+return `204`, and missing resources return `404`.

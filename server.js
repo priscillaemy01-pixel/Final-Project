@@ -1,8 +1,9 @@
-const { createServer } = require('node:http');
+require('dotenv').config();
+
 const app = require('./app');
 
 const port = Number(process.env.PORT) || 3000;
 
-createServer(app).listen(port, () => {
+app.listen(port, () => {
   console.log(`Anime Watchlist API listening on port ${port}`);
 });
