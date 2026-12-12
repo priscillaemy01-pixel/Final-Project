@@ -19,6 +19,20 @@ const requiredAnimeFields = [
   'description',
   'ageSuitability'
 ];
+const animeFieldTypes = {
+  title: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  genre: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  releaseDate: {
+    validate: (value) => value === null || typeof value === 'string',
+    message: 'Must be a date string or null.'
+  },
+  episodeCount: {
+    validate: (value) => typeof value === 'number' && Number.isInteger(value),
+    message: 'Must be an integer.'
+  },
+  description: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  ageSuitability: { validate: (value) => typeof value === 'string', message: 'Must be a string.' }
+};
 
 router.get('/', async (req, res) => {
   const anime = await Anime.findAll({ order: [['title', 'ASC']] });
@@ -40,7 +54,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', authenticate, requireAdmin, async (req, res) => {
-  const fields = readBodyFields(req, res, animeFields, requiredAnimeFields);
+  const fields = readBodyFields(req, res, animeFields, requiredAnimeFields, animeFieldTypes);
   if (!fields) {
     return;
   }
@@ -55,7 +69,7 @@ router.put('/:id', authenticate, requireAdmin, async (req, res) => {
     return;
   }
 
-  const fields = readBodyFields(req, res, animeFields, []);
+  const fields = readBodyFields(req, res, animeFields, [], animeFieldTypes);
   if (!fields) {
     return;
   }

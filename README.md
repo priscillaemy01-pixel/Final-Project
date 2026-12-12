@@ -79,3 +79,12 @@ Send JWTs as `Authorization: Bearer <token>`. New registrations always receive
 the `user` role; promote administrator accounts through a trusted database
 setup process. Successful creates return `201`, updates return `200`, deletes
 return `204`, and missing resources return `404`.
+
+## Error responses
+
+Errors use JSON responses. Invalid input returns `400` with field details,
+missing resources return `404`, duplicate resources return `409`, missing or
+invalid authentication returns `401`, and insufficient permissions return
+`403`. Database connection failures return `503`; unexpected server failures
+return a generic `500` response without exposing internal details. The server
+checks the database connection before listening.

@@ -3,8 +3,14 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../database/models');
 const { createUser } = require('./users');
+const { readBodyFields } = require('./requestValidation');
 
 const router = express.Router();
+const loginFields = ['email', 'password'];
+const loginFieldTypes = {
+  email: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  password: { validate: (value) => typeof value === 'string', message: 'Must be a string.' }
+};
 
 function getJwtSecret() {
   if (!process.env.JWT_SECRET) {
@@ -17,11 +23,9 @@ function getJwtSecret() {
 router.post('/register', createUser);
 
 router.post('/login', async (req, res) => {
-  const body = req.body;
-  if (!body || typeof body !== 'object' || Array.isArray(body)
-    || typeof body.email !== 'string'
-    || typeof body.password !== 'string') {
-    return res.status(400).json({ error: 'Email and password are required.' });
+  const body = readBodyFields(req, res, loginFields, loginFields, loginFieldTypes);
+  if (!body) {
+    return;
   }
 
   const user = await User.findOne({

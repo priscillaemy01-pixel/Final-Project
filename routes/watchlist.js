@@ -13,6 +13,22 @@ const watchlistFields = [
 ];
 const editableWatchlistFields = watchlistFields.filter((field) => field !== 'animeId');
 const animeInclude = [{ model: Anime, as: 'anime' }];
+const watchlistFieldTypes = {
+  animeId: {
+    validate: (value) => typeof value === 'number' && Number.isSafeInteger(value) && value > 0,
+    message: 'Must be a positive integer.'
+  },
+  status: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  currentEpisode: {
+    validate: (value) => typeof value === 'number' && Number.isInteger(value),
+    message: 'Must be an integer.'
+  },
+  personalRating: {
+    validate: (value) => value === null || (typeof value === 'number' && Number.isInteger(value)),
+    message: 'Must be an integer or null.'
+  },
+  isFavorite: { validate: (value) => typeof value === 'boolean', message: 'Must be a boolean.' }
+};
 
 router.use(authenticate);
 
@@ -43,7 +59,7 @@ router.get('/:id', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const fields = readBodyFields(req, res, watchlistFields, ['animeId']);
+  const fields = readBodyFields(req, res, watchlistFields, ['animeId'], watchlistFieldTypes);
   if (!fields) {
     return;
   }
@@ -89,7 +105,7 @@ router.put('/:id', async (req, res) => {
     return;
   }
 
-  const fields = readBodyFields(req, res, editableWatchlistFields, []);
+  const fields = readBodyFields(req, res, editableWatchlistFields, [], watchlistFieldTypes);
   if (!fields) {
     return;
   }

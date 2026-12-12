@@ -11,9 +11,14 @@ const {
 
 const router = express.Router();
 const userFields = ['username', 'email', 'password'];
+const userFieldTypes = {
+  username: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  email: { validate: (value) => typeof value === 'string', message: 'Must be a string.' },
+  password: { validate: (value) => typeof value === 'string', message: 'Must be a string.' }
+};
 
 async function createUser(req, res) {
-  const fields = readBodyFields(req, res, userFields, userFields);
+  const fields = readBodyFields(req, res, userFields, userFields, userFieldTypes);
   if (!fields) {
     return;
   }
@@ -75,7 +80,7 @@ router.put('/:id', authenticate, async (req, res) => {
     return;
   }
 
-  const fields = readBodyFields(req, res, userFields, []);
+  const fields = readBodyFields(req, res, userFields, [], userFieldTypes);
   if (!fields) {
     return;
   }

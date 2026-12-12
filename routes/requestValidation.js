@@ -1,19 +1,39 @@
-function readBodyFields(req, res, allowedFields, requiredFields) {
+function readBodyFields(req, res, allowedFields, requiredFields, fieldTypes) {
   const body = req.body;
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    res.status(400).json({ error: 'A JSON object is required.' });
+    res.status(400).json({
+      error: 'Validation failed.',
+      details: [{ field: 'body', message: 'A JSON object is required.' }]
+    });
     return null;
   }
 
   const fields = Object.keys(body);
-  const unknownFields = fields.filter((field) => !allowedFields.includes(field));
-  const missingFields = requiredFields.filter((field) => !Object.hasOwn(body, field));
+  const details = [];
 
-  if (unknownFields.length || missingFields.length || fields.length === 0) {
+  for (const field of fields) {
+    if (!allowedFields.includes(field)) {
+      details.push({ field, message: 'This field is not allowed.' });
+    }
+  }
+  for (const field of requiredFields) {
+    if (!Object.hasOwn(body, field)) {
+      details.push({ field, message: 'This field is required.' });
+    }
+  }
+  for (const [field, rule] of Object.entries(fieldTypes || {})) {
+    if (Object.hasOwn(body, field) && !rule.validate(body[field])) {
+      details.push({ field, message: rule.message });
+    }
+  }
+  if (fields.length === 0) {
+    details.push({ field: 'body', message: 'At least one field is required.' });
+  }
+
+  if (details.length) {
     res.status(400).json({
-      error: 'The request contains missing or unsupported fields.',
-      unknownFields,
-      missingFields
+      error: 'Validation failed.',
+      details
     });
     return null;
   }

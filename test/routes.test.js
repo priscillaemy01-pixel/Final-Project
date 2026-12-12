@@ -104,6 +104,25 @@ test('resource endpoints validate input, enforce access, and return REST status 
   const adminLogin = await login('admin@example.com');
   const adminToken = adminLogin.body.token;
 
+  const invalidAnime = await send('POST', '/api/anime', {
+    title: 'Invalid Sample',
+    genre: 'Adventure',
+    episodeCount: '12',
+    description: 'A sample adventure series.',
+    ageSuitability: '10_PLUS'
+  }, adminToken);
+  assert.equal(invalidAnime.status, 400);
+  assert.equal(invalidAnime.body.details[0].field, 'episodeCount');
+  const invalidAnimeValue = await send('POST', '/api/anime', {
+    title: 'Invalid Count',
+    genre: 'Adventure',
+    episodeCount: 0,
+    description: 'A sample adventure series.',
+    ageSuitability: '10_PLUS'
+  }, adminToken);
+  assert.equal(invalidAnimeValue.status, 400);
+  assert.equal(invalidAnimeValue.body.error, 'Validation failed.');
+
   const animeResponse = await send('POST', '/api/anime', {
     title: 'Sample Series',
     genre: 'Adventure',
@@ -116,6 +135,10 @@ test('resource endpoints validate input, enforce access, and return REST status 
   const animeId = animeResponse.body.id;
   assert.equal((await send('GET', '/api/anime')).status, 200);
   assert.equal((await send('GET', `/api/anime/${animeId}`)).status, 200);
+  assert.equal((await send('POST', '/api/watchlist', {
+    animeId,
+    currentEpisode: '2'
+  }, userToken)).status, 400);
 
   const watchlistResponse = await send('POST', '/api/watchlist', {
     animeId,
