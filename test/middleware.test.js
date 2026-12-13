@@ -1,6 +1,5 @@
 const assert = require('node:assert/strict');
 const { EventEmitter } = require('node:events');
-const test = require('node:test');
 const requestLogger = require('../middleware/requestLogger');
 
 test('request logger records method, path, status, and duration only', () => {
@@ -13,17 +12,16 @@ test('request logger records method, path, status, and duration only', () => {
   const res = new EventEmitter();
   res.statusCode = 200;
   const logs = [];
-  const originalLog = console.log;
   let nextCalled = false;
 
-  console.log = (message) => logs.push(message);
+  const log = jest.spyOn(console, 'log').mockImplementation((message) => logs.push(message));
   try {
     requestLogger(req, res, () => {
       nextCalled = true;
     });
     res.emit('finish');
   } finally {
-    console.log = originalLog;
+    log.mockRestore();
   }
 
   assert.equal(nextCalled, true);

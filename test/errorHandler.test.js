@@ -1,10 +1,8 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
 const { ConnectionError } = require('sequelize');
 const errorHandler = require('../middleware/errorHandler');
 
 test('database connection errors return a sanitized 503 response', () => {
-  const originalError = console.error;
   let responseBody;
   const response = {
     headersSent: false,
@@ -18,7 +16,7 @@ test('database connection errors return a sanitized 503 response', () => {
     }
   };
 
-  console.error = () => {};
+  const log = jest.spyOn(console, 'error').mockImplementation();
   try {
     errorHandler(
       new ConnectionError(new Error('sensitive database connection detail')),
@@ -27,7 +25,7 @@ test('database connection errors return a sanitized 503 response', () => {
       () => {}
     );
   } finally {
-    console.error = originalError;
+    log.mockRestore();
   }
 
   assert.equal(response.statusCode, 503);

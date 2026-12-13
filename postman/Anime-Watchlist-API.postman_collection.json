@@ -1,0 +1,618 @@
+{
+  "info": {
+    "_postman_id": "5b02f6b8-6cf4-43c5-90d4-9d6c839ebf10",
+    "name": "Anime Watchlist API",
+    "description": "Examples for local API setup and CRUD operations. Register and log in to populate userToken. Admin routes require a JWT for a user promoted through trusted database provisioning.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "userToken", "value": "", "type": "string" },
+    { "key": "adminToken", "value": "", "type": "string" },
+    { "key": "userId", "value": "1", "type": "string" },
+    { "key": "animeId", "value": "1", "type": "string" },
+    { "key": "watchlistId", "value": "1", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/health",
+            "description": "Checks that the API process is responding."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"status\":\"ok\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('userId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"password\":\"sample-password-123\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/register",
+            "description": "Creates a regular user. The password must be 8–72 UTF-8 bytes. Registration does not return a token."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Login as user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('userToken', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"alex@example.com\",\"password\":\"sample-password-123\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Logs in and saves the returned JWT to the collection variable userToken."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"token\":\"<jwt>\"}"
+            }
+          ]
+        },
+        {
+          "name": "Login as administrator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "  pm.collectionVariables.set('adminToken', pm.response.json().token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":\"admin@example.com\",\"password\":\"your-admin-password\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/auth/login",
+            "description": "Use only after an administrator account has been provisioned through a trusted database process. Saves its JWT to adminToken."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"token\":\"<jwt>\"}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Create user",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('userId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"password\":\"sample-password-123\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/users",
+            "description": "Public registration. Required JSON fields: username, email, password. role and passwordHash are not accepted."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "List users (admin)",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users",
+            "description": "Returns the user collection. Requires an admin JWT. Password hashes are omitted."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "[{\"id\":1,\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}]"
+            }
+          ]
+        },
+        {
+          "name": "Get current user",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users/me",
+            "description": "Returns the authenticated user's account."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Get user by ID",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": "Path parameter: userId. Only the account owner or an admin may retrieve it."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"username\":\"alex_watches\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Update user",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"username\":\"alex_updated\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": "Path parameter: userId. Send one or more of username, email, password. Does not accept role."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"username\":\"alex_updated\",\"email\":\"alex@example.com\",\"role\":\"user\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:30:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Delete user",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "description": "Path parameter: userId. Deletes the owner account and its watchlist entries. Returns an empty body."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Anime",
+      "item": [
+        {
+          "name": "List anime",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/anime",
+            "description": "Returns all anime in the catalog."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "[{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}]"
+            }
+          ]
+        },
+        {
+          "name": "Get anime by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/anime/{{animeId}}",
+            "description": "Path parameter: animeId."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Create anime (admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('animeId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\"}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/anime",
+            "description": "Admin bearer token required. Required fields: title, genre, episodeCount, description, ageSuitability. releaseDate is optional."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Update anime (admin)",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"episodeCount\":13}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/anime/{{animeId}}",
+            "description": "Path parameter: animeId. Send one or more anime fields. Admin bearer token required."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":13,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:30:00.000Z\"}"
+            }
+          ]
+        },
+        {
+          "name": "Delete anime (admin)",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{adminToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/anime/{{animeId}}",
+            "description": "Path parameter: animeId. Admin bearer token required. Related watchlist entries are removed. Returns an empty body."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Watchlist",
+      "item": [
+        {
+          "name": "List my watchlist",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/watchlist",
+            "description": "Lists the authenticated user's entries, each with its associated anime."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "[{\"id\":1,\"userId\":1,\"animeId\":1,\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":5,\"personalRating\":null,\"isFavorite\":true,\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\",\"anime\":{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}}]"
+            }
+          ]
+        },
+        {
+          "name": "Get watchlist entry",
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/watchlist/{{watchlistId}}",
+            "description": "Path parameter: watchlistId. The entry must belong to the authenticated user."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"userId\":1,\"animeId\":1,\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":5,\"personalRating\":null,\"isFavorite\":true,\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\",\"anime\":{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}}"
+            }
+          ]
+        },
+        {
+          "name": "Add anime to watchlist",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('watchlistId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"animeId\":{{animeId}},\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":1,\"personalRating\":null,\"isFavorite\":false}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/watchlist",
+            "description": "Requires userToken. animeId is required; userId is assigned from the JWT. Status values: WANT_TO_WATCH, CURRENTLY_WATCHING, FINISHED. Rating is null or 1–10."
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"userId\":1,\"animeId\":1,\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":1,\"personalRating\":null,\"isFavorite\":false,\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\",\"anime\":{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}}"
+            }
+          ]
+        },
+        {
+          "name": "Update watchlist entry",
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":5,\"personalRating\":9,\"isFavorite\":true}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/api/watchlist/{{watchlistId}}",
+            "description": "Path parameter: watchlistId. Requires owner JWT. Send one or more of status, currentEpisode, personalRating, isFavorite."
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [{ "key": "Content-Type", "value": "application/json; charset=utf-8" }],
+              "cookie": [],
+              "body": "{\"id\":1,\"userId\":1,\"animeId\":1,\"status\":\"CURRENTLY_WATCHING\",\"currentEpisode\":5,\"personalRating\":9,\"isFavorite\":true,\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:30:00.000Z\",\"anime\":{\"id\":1,\"title\":\"Moonlit Bento Club\",\"genre\":\"Slice of Life\",\"releaseDate\":\"2022-04-08\",\"episodeCount\":12,\"description\":\"Friends discover new recipes while preparing for their school festival.\",\"ageSuitability\":\"ALL_AGES\",\"createdAt\":\"2026-01-15T12:00:00.000Z\",\"updatedAt\":\"2026-01-15T12:00:00.000Z\"}}"
+            }
+          ]
+        },
+        {
+          "name": "Remove watchlist entry",
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{userToken}}", "type": "string" }]
+            },
+            "header": [],
+            "url": "{{baseUrl}}/api/watchlist/{{watchlistId}}",
+            "description": "Path parameter: watchlistId. Requires owner JWT. Returns an empty body."
+          },
+          "response": [
+            {
+              "name": "204 No Content",
+              "status": "No Content",
+              "code": 204,
+              "_postman_previewlanguage": "text",
+              "header": [],
+              "cookie": [],
+              "body": ""
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

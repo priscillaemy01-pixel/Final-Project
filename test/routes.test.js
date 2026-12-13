@@ -1,181 +1,271 @@
-process.env.DB_STORAGE = ':memory:';
-process.env.JWT_SECRET = 'test-secret-with-enough-entropy';
-
-const assert = require('node:assert/strict');
-const { request } = require('node:http');
-const { after, before, test } = require('node:test');
+const jwt = require('jsonwebtoken');
+const request = require('supertest');
 const app = require('../app');
-const { sequelize, User } = require('../database/models');
+const { Anime, User, Watchlist, sequelize } = require('../database/models');
 
-let server;
-let baseUrl;
+const samplePassword = 'sample-password-123';
 
-function send(method, path, body, token) {
-  return new Promise((resolve, reject) => {
-    const url = new URL(path, baseUrl);
-    const headers = {};
-    if (body !== undefined) {
-      headers['Content-Type'] = 'application/json';
-    }
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
+async function registerAndLogin(username, email) {
+  const registration = await request(app)
+    .post('/api/users')
+    .send({ username, email, password: samplePassword })
+    .expect(201);
+  const login = await request(app)
+    .post('/api/auth/login')
+    .send({ email, password: samplePassword })
+    .expect(200);
 
-    const requestOptions = {
-      hostname: url.hostname,
-      port: url.port,
-      path: `${url.pathname}${url.search}`,
-      method,
-      headers,
-      agent: false
-    };
-    const req = request(requestOptions, (res) => {
-      let responseBody = '';
-      res.setEncoding('utf8');
-      res.on('data', (chunk) => {
-        responseBody += chunk;
-      });
-      res.on('end', () => {
-        resolve({
-          status: res.statusCode,
-          body: responseBody ? JSON.parse(responseBody) : null
-        });
-      });
+  return { user: registration.body, token: login.body.token };
+}
+
+async function createAdmin() {
+  const user = await User.create({
+    username: 'admin_user',
+    email: 'admin@example.com',
+    passwordHash: 'test-only-hash',
+    role: 'admin'
+  });
+
+  return {
+    user,
+    token: jwt.sign({ sub: String(user.id) }, process.env.JWT_SECRET, { expiresIn: '1h' })
+  };
+}
+
+async function createAnime(token, overrides) {
+  return request(app)
+    .post('/api/anime')
+    .set('Authorization', `Bearer ${token}`)
+    .send({
+      title: 'Sample Series',
+      genre: 'Adventure',
+      releaseDate: '2024-01-12',
+      episodeCount: 12,
+      description: 'A sample adventure series.',
+      ageSuitability: '10_PLUS',
+      ...overrides
     });
-
-    req.on('error', reject);
-    if (body !== undefined) {
-      req.write(JSON.stringify(body));
-    }
-    req.end();
-  });
 }
 
-async function register(username, email, extraFields) {
-  return send('POST', '/api/users', {
-    username,
-    email,
-    password: 'sample-password-123',
-    ...extraFields
-  });
-}
-
-async function login(email) {
-  return send('POST', '/api/auth/login', {
-    email,
-    password: 'sample-password-123'
-  });
-}
-
-before(async () => {
+beforeAll(async () => {
   await sequelize.sync({ force: true });
-  server = app.listen(0);
-  await new Promise((resolve) => server.once('listening', resolve));
-  baseUrl = `http://127.0.0.1:${server.address().port}`;
 });
 
-after(async () => {
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
-  }
+beforeEach(async () => {
+  await sequelize.sync({ force: true });
+});
+
+afterAll(async () => {
   await sequelize.close();
 });
 
-test('resource endpoints validate input, enforce access, and return REST status codes', async () => {
-  const registration = await register('alex_watches', 'alex@example.com');
-  assert.equal(registration.status, 201);
-  assert.equal(registration.body.role, 'user');
-  assert.equal(Object.hasOwn(registration.body, 'passwordHash'), false);
+describe('user endpoints', () => {
+  test('registers, reads, updates, and deletes an account safely', async () => {
+    const registration = await request(app)
+      .post('/api/users')
+      .send({ username: 'alex_watches', email: 'alex@example.com', password: samplePassword })
+      .expect(201);
 
-  const userLogin = await login('alex@example.com');
-  assert.equal(userLogin.status, 200);
-  const userToken = userLogin.body.token;
+    expect(registration.body.role).toBe('user');
+    expect(registration.body).not.toHaveProperty('passwordHash');
 
-  assert.equal((await send('GET', '/api/users/me', undefined, userToken)).status, 200);
-  assert.equal((await send('GET', '/api/users', undefined, userToken)).status, 403);
-  assert.equal((await send('GET', `/api/users/${registration.body.id}`, undefined, userToken)).status, 200);
-  assert.equal((await send('POST', '/api/anime', {}, userToken)).status, 403);
-  assert.equal((await send('POST', '/api/anime', {})).status, 401);
-  assert.equal((await register('role_test', 'role@example.com', { role: 'admin' })).status, 400);
+    const login = await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'alex@example.com', password: samplePassword })
+      .expect(200);
+    const token = login.body.token;
+    const authorization = { Authorization: `Bearer ${token}` };
 
-  const adminRegistration = await register('admin_user', 'admin@example.com');
-  const adminUser = await User.findByPk(adminRegistration.body.id);
-  await adminUser.update({ role: 'admin' });
-  const adminLogin = await login('admin@example.com');
-  const adminToken = adminLogin.body.token;
+    await request(app).get('/api/users/me').set(authorization)
+      .expect(200)
+      .expect(({ body }) => expect(body.id).toBe(registration.body.id));
+    await request(app).get('/api/users').set(authorization).expect(403);
+    await request(app).get(`/api/users/${registration.body.id}`).set(authorization).expect(200);
 
-  const invalidAnime = await send('POST', '/api/anime', {
-    title: 'Invalid Sample',
-    genre: 'Adventure',
-    episodeCount: '12',
-    description: 'A sample adventure series.',
-    ageSuitability: '10_PLUS'
-  }, adminToken);
-  assert.equal(invalidAnime.status, 400);
-  assert.equal(invalidAnime.body.details[0].field, 'episodeCount');
-  const invalidAnimeValue = await send('POST', '/api/anime', {
-    title: 'Invalid Count',
-    genre: 'Adventure',
-    episodeCount: 0,
-    description: 'A sample adventure series.',
-    ageSuitability: '10_PLUS'
-  }, adminToken);
-  assert.equal(invalidAnimeValue.status, 400);
-  assert.equal(invalidAnimeValue.body.error, 'Validation failed.');
+    const updated = await request(app)
+      .put(`/api/users/${registration.body.id}`)
+      .set(authorization)
+      .send({ username: 'alex_updated' })
+      .expect(200);
+    expect(updated.body.username).toBe('alex_updated');
+    expect(updated.body).not.toHaveProperty('passwordHash');
 
-  const animeResponse = await send('POST', '/api/anime', {
-    title: 'Sample Series',
-    genre: 'Adventure',
-    releaseDate: '2024-01-12',
-    episodeCount: 12,
-    description: 'A sample adventure series.',
-    ageSuitability: '10_PLUS'
-  }, adminToken);
-  assert.equal(animeResponse.status, 201);
-  const animeId = animeResponse.body.id;
-  assert.equal((await send('GET', '/api/anime')).status, 200);
-  assert.equal((await send('GET', `/api/anime/${animeId}`)).status, 200);
-  assert.equal((await send('POST', '/api/watchlist', {
-    animeId,
-    currentEpisode: '2'
-  }, userToken)).status, 400);
+    await request(app)
+      .delete(`/api/users/${registration.body.id}`)
+      .set(authorization)
+      .expect(204);
+    await request(app).get('/api/users/me').set(authorization).expect(401);
+  });
 
-  const watchlistResponse = await send('POST', '/api/watchlist', {
-    animeId,
-    status: 'CURRENTLY_WATCHING',
-    currentEpisode: 2,
-    isFavorite: true
-  }, userToken);
-  assert.equal(watchlistResponse.status, 201);
-  const watchlistId = watchlistResponse.body.id;
-  assert.equal(watchlistResponse.body.anime.id, animeId);
-  assert.equal((await send('GET', '/api/watchlist', undefined, userToken)).body.length, 1);
-  assert.equal((await send('GET', `/api/watchlist/${watchlistId}`, undefined, userToken)).status, 200);
-  assert.equal((await send('POST', '/api/watchlist', { animeId }, userToken)).status, 409);
+  test('rejects invalid registration and prevents users from reading other accounts', async () => {
+    await request(app)
+      .post('/api/users')
+      .send({ username: 'a', email: 'bad-email', password: 'short' })
+      .expect(400);
 
-  const secondRegistration = await register('jordan_watches', 'jordan@example.com');
-  const secondLogin = await login('jordan@example.com');
-  const secondToken = secondLogin.body.token;
-  assert.equal((await send('GET', `/api/watchlist/${watchlistId}`, undefined, secondToken)).status, 403);
-  assert.equal((await send('PUT', `/api/watchlist/${watchlistId}`, { personalRating: 10 }, secondToken)).status, 403);
-  assert.equal((await send('DELETE', `/api/watchlist/${watchlistId}`, undefined, secondToken)).status, 403);
+    await request(app)
+      .post('/api/users')
+      .send({
+        username: 'alex_watches',
+        email: 'alex@example.com',
+        password: samplePassword,
+        role: 'admin'
+      })
+      .expect(400);
 
-  const progressUpdate = await send('PUT', `/api/watchlist/${watchlistId}`, {
-    currentEpisode: 12,
-    status: 'FINISHED',
-    personalRating: 9
-  }, userToken);
-  assert.equal(progressUpdate.status, 200);
-  assert.equal((await send('PUT', `/api/watchlist/${watchlistId}`, { currentEpisode: 13 }, userToken)).status, 400);
+    const first = await registerAndLogin('alex_watches', 'alex@example.com');
+    const second = await registerAndLogin('jordan_watches', 'jordan@example.com');
+    await request(app)
+      .get(`/api/users/${first.user.id}`)
+      .set('Authorization', `Bearer ${second.token}`)
+      .expect(403);
 
-  assert.equal((await send('PUT', `/api/anime/${animeId}`, { title: 'Updated Sample Series' }, adminToken)).status, 200);
-  assert.equal((await send('GET', '/api/users', undefined, adminToken)).body.length, 3);
-  assert.equal((await send('PUT', `/api/users/${registration.body.id}`, { username: 'alex_updated' }, userToken)).status, 200);
-  assert.equal((await send('DELETE', `/api/watchlist/${watchlistId}`, undefined, userToken)).status, 204);
-  assert.equal((await send('DELETE', `/api/anime/${animeId}`, undefined, adminToken)).status, 204);
-  assert.equal((await send('GET', `/api/anime/${animeId}`)).status, 404);
-  assert.equal((await send('DELETE', `/api/users/${registration.body.id}`, undefined, userToken)).status, 204);
-  assert.equal((await send('GET', '/api/users/me', undefined, userToken)).status, 401);
+    await request(app)
+      .put(`/api/users/${first.user.id}`)
+      .set('Authorization', `Bearer ${first.token}`)
+      .send({ email: 'jordan@example.com' })
+      .expect(409);
+  });
 
-  assert.equal((await send('DELETE', `/api/users/${secondRegistration.body.id}`, undefined, adminToken)).status, 204);
+  test('allows administrators to list users without exposing password hashes', async () => {
+    await registerAndLogin('alex_watches', 'alex@example.com');
+    const admin = await createAdmin();
+
+    const response = await request(app)
+      .get('/api/users')
+      .set('Authorization', `Bearer ${admin.token}`)
+      .expect(200);
+
+    expect(response.body).toHaveLength(2);
+    expect(response.body.every((user) => !Object.hasOwn(user, 'passwordHash'))).toBe(true);
+  });
+});
+
+describe('anime endpoints', () => {
+  test('lists, retrieves, creates, updates, and deletes anime', async () => {
+    await request(app).get('/api/anime').expect(200, []);
+    await request(app).get('/api/anime/999').expect(404);
+    await request(app).get('/api/anime/not-an-id').expect(400);
+
+    const user = await registerAndLogin('alex_watches', 'alex@example.com');
+    await createAnime(user.token).expect(403);
+    const admin = await createAdmin();
+
+    await createAnime(admin.token, { episodeCount: '12' }).expect(400);
+    await createAnime(admin.token, { ageSuitability: undefined }).expect(400);
+
+    const created = await createAnime(admin.token).expect(201);
+    const id = created.body.id;
+    expect(created.body.title).toBe('Sample Series');
+
+    const allAnime = await request(app).get('/api/anime').expect(200);
+    expect(allAnime.body).toHaveLength(1);
+    await request(app).get(`/api/anime/${id}`).expect(200);
+
+    const updated = await request(app)
+      .put(`/api/anime/${id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ title: 'Updated Series' })
+      .expect(200);
+    expect(updated.body.title).toBe('Updated Series');
+
+    await request(app)
+      .put(`/api/anime/${id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ episodeCount: 0 })
+      .expect(400);
+
+    await request(app)
+      .delete(`/api/anime/${id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .expect(204);
+    await request(app).get(`/api/anime/${id}`).expect(404);
+    await request(app)
+      .delete(`/api/anime/${id}`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .expect(404);
+  });
+});
+
+describe('watchlist endpoints', () => {
+  test('creates, reads, updates, and deletes entries for their owner only', async () => {
+    const owner = await registerAndLogin('alex_watches', 'alex@example.com');
+    const otherUser = await registerAndLogin('jordan_watches', 'jordan@example.com');
+    const admin = await createAdmin();
+    const anime = await createAnime(admin.token).expect(201);
+    const animeId = anime.body.id;
+    const ownerAuthorization = { Authorization: `Bearer ${owner.token}` };
+    const otherAuthorization = { Authorization: `Bearer ${otherUser.token}` };
+
+    await request(app).get('/api/watchlist').expect(401);
+    await request(app).get('/api/watchlist').set(ownerAuthorization).expect(200, []);
+    await request(app)
+      .post('/api/watchlist')
+      .set(ownerAuthorization)
+      .send({ animeId: 999 })
+      .expect(404);
+    await request(app)
+      .post('/api/watchlist')
+      .set(ownerAuthorization)
+      .send({ animeId, currentEpisode: '2' })
+      .expect(400);
+
+    const created = await request(app)
+      .post('/api/watchlist')
+      .set(ownerAuthorization)
+      .send({
+        animeId,
+        status: 'CURRENTLY_WATCHING',
+        currentEpisode: 2,
+        isFavorite: true
+      })
+      .expect(201);
+    const id = created.body.id;
+
+    expect(created.body.anime.id).toBe(animeId);
+    await request(app).get('/api/watchlist').set(ownerAuthorization).expect(200);
+    await request(app).get(`/api/watchlist/${id}`).set(ownerAuthorization).expect(200);
+    await request(app)
+      .post('/api/watchlist')
+      .set(ownerAuthorization)
+      .send({ animeId })
+      .expect(409);
+
+    await request(app).get(`/api/watchlist/${id}`).set(otherAuthorization).expect(403);
+    await request(app)
+      .put(`/api/watchlist/${id}`)
+      .set(otherAuthorization)
+      .send({ personalRating: 10 })
+      .expect(403);
+    await request(app)
+      .delete(`/api/watchlist/${id}`)
+      .set(otherAuthorization)
+      .expect(403);
+
+    const updated = await request(app)
+      .put(`/api/watchlist/${id}`)
+      .set(ownerAuthorization)
+      .send({ currentEpisode: 12, status: 'FINISHED', personalRating: 9 })
+      .expect(200);
+    expect(updated.body.personalRating).toBe(9);
+
+    await request(app)
+      .put(`/api/watchlist/${id}`)
+      .set(ownerAuthorization)
+      .send({ personalRating: 11 })
+      .expect(400);
+    await request(app)
+      .put(`/api/watchlist/${id}`)
+      .set(ownerAuthorization)
+      .send({ currentEpisode: 13 })
+      .expect(400);
+
+    await request(app)
+      .delete(`/api/watchlist/${id}`)
+      .set(ownerAuthorization)
+      .expect(204);
+    await request(app).get(`/api/watchlist/${id}`).set(ownerAuthorization).expect(404);
+    expect(await Watchlist.count()).toBe(0);
+    expect(await Anime.count()).toBe(1);
+  });
 });

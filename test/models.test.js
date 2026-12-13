@@ -1,5 +1,4 @@
 const assert = require('node:assert/strict');
-const test = require('node:test');
 const { Sequelize, ValidationError, UniqueConstraintError } = require('sequelize');
 const { initializeModels } = require('../database/models');
 
@@ -35,7 +34,7 @@ test('models enforce required fields and field validations', async () => {
   }
 });
 
-test('watchlist entries link users and anime and reject duplicate pairs', async (t) => {
+test('watchlist entries link users and anime and reject duplicate pairs', async () => {
   const sequelize = new Sequelize({
     dialect: 'sqlite',
     storage: ':memory:',
@@ -43,36 +42,39 @@ test('watchlist entries link users and anime and reject duplicate pairs', async 
   });
   const { User, Anime, Watchlist } = initializeModels(sequelize);
 
-  t.after(() => sequelize.close());
-  await sequelize.sync();
+  try {
+    await sequelize.sync();
 
-  const user = await User.create({
-    username: 'animefan',
-    email: 'fan@example.com',
-    passwordHash: 'hashed-password'
-  });
-  const anime = await Anime.create({
-    title: 'Example Anime',
-    genre: 'Adventure',
-    episodeCount: 12,
-    description: 'An example series.',
-    ageSuitability: '13_PLUS'
-  });
-  const entry = await Watchlist.create({
-    userId: user.id,
-    animeId: anime.id
-  });
-  const loadedEntry = await Watchlist.findByPk(entry.id, {
-    include: [
-      { model: User, as: 'user' },
-      { model: Anime, as: 'anime' }
-    ]
-  });
+    const user = await User.create({
+      username: 'animefan',
+      email: 'fan@example.com',
+      passwordHash: 'hashed-password'
+    });
+    const anime = await Anime.create({
+      title: 'Example Anime',
+      genre: 'Adventure',
+      episodeCount: 12,
+      description: 'An example series.',
+      ageSuitability: '13_PLUS'
+    });
+    const entry = await Watchlist.create({
+      userId: user.id,
+      animeId: anime.id
+    });
+    const loadedEntry = await Watchlist.findByPk(entry.id, {
+      include: [
+        { model: User, as: 'user' },
+        { model: Anime, as: 'anime' }
+      ]
+    });
 
-  assert.equal(loadedEntry.user.id, user.id);
-  assert.equal(loadedEntry.anime.id, anime.id);
-  await assert.rejects(
-    Watchlist.create({ userId: user.id, animeId: anime.id }),
-    UniqueConstraintError
-  );
+    assert.equal(loadedEntry.user.id, user.id);
+    assert.equal(loadedEntry.anime.id, anime.id);
+    await assert.rejects(
+      Watchlist.create({ userId: user.id, animeId: anime.id }),
+      UniqueConstraintError
+    );
+  } finally {
+    await sequelize.close();
+  }
 });
