@@ -8,6 +8,21 @@ describe('application middleware', () => {
       .expect(200, { status: 'ok' });
   });
 
+  test('allows cross-origin requests and preflights', async () => {
+    await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://client.example')
+      .expect('Access-Control-Allow-Origin', '*')
+      .expect(200);
+
+    await request(app)
+      .options('/api/watchlist')
+      .set('Origin', 'https://client.example')
+      .set('Access-Control-Request-Method', 'GET')
+      .expect('Access-Control-Allow-Origin', '*')
+      .expect(204);
+  });
+
   test('unknown routes return a JSON 404 response', async () => {
     await request(app)
       .get('/unknown')

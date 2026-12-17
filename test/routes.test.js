@@ -32,7 +32,7 @@ async function createAdmin() {
   };
 }
 
-async function createAnime(token, overrides) {
+function createAnime(token, overrides) {
   return request(app)
     .post('/api/anime')
     .set('Authorization', `Bearer ${token}`)
@@ -60,6 +60,64 @@ afterAll(async () => {
 });
 
 describe('user endpoints', () => {
+  test('registers through the auth endpoint and rejects incorrect login credentials', async () => {
+    const registration = await request(app)
+      .post('/api/auth/register')
+      .send({
+        username: 'auth_registered',
+        email: 'auth@example.com',
+        password: samplePassword
+      })
+      .expect(201);
+
+    expect(registration.body).not.toHaveProperty('passwordHash');
+
+    await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'auth@example.com', password: 'incorrect-password' })
+      .expect(401);
+
+    await request(app)
+      .post('/api/auth/login')
+      .send({ email: 'auth@example.com', password: samplePassword })
+      .expect(200);
+  });
+
+  test('revokes the current JWT on logout and rejects it afterward', async () => {
+    const user = await registerAndLogin('alex_watches', 'alex@example.com');
+    const authorization = { Authorization: `Bearer ${user.token}` };
+
+    await request(app).get('/api/users/me').set(authorization).expect(200);
+    await request(app).post('/api/auth/logout').set(authorization).expect(204);
+    await request(app).get('/api/users/me').set(authorization).expect(401);
+  });
+
+  test('rejects logout without a valid bearer token', async () => {
+    await request(app).post('/api/auth/logout').expect(401);
+    await request(app)
+      .post('/api/auth/logout')
+      .set('Authorization', 'Bearer not-a-jwt')
+      .expect(401);
+  });
+
+  test('rejects malformed and expired JWTs on protected routes', async () => {
+    const user = await registerAndLogin('alex_watches', 'alex@example.com');
+    const expiredToken = jwt.sign(
+      { sub: String(user.user.id) },
+      process.env.JWT_SECRET,
+      { expiresIn: -1 }
+    );
+
+    await request(app)
+      .get('/api/users/me')
+      .set('Authorization', 'Bearer not-a-jwt')
+      .expect(401);
+    await request(app)
+      .get('/api/users/me')
+      .set('Authorization', `Bearer ${expiredToken}`)
+      .expect(401);
+  });
+
   test('registers, reads, updates, and deletes an account safely', async () => {
     const registration = await request(app)
       .post('/api/users')
@@ -165,9 +223,10 @@ describe('anime endpoints', () => {
     const updated = await request(app)
       .put(`/api/anime/${id}`)
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ title: 'Updated Series' })
+      .send({ title: 'Updated Series', releaseDate: '2024' })
       .expect(200);
     expect(updated.body.title).toBe('Updated Series');
+    expect(updated.body.releaseDate).toBe('2024');
 
     await request(app)
       .put(`/api/anime/${id}`)

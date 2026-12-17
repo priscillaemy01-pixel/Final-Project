@@ -25,6 +25,25 @@ test('models enforce required fields and field validations', async () => {
       }).validate(),
       ValidationError
     );
+    await Anime.build({
+      title: 'Year-only Release',
+      genre: 'Drama',
+      releaseDate: '2024',
+      episodeCount: 1,
+      description: 'A release date may be represented by its year.',
+      ageSuitability: 'ALL_AGES'
+    }).validate();
+    await assert.rejects(
+      Anime.build({
+        title: 'Invalid Release Date',
+        genre: 'Drama',
+        releaseDate: '2024-02-31',
+        episodeCount: 1,
+        description: 'An invalid calendar date.',
+        ageSuitability: 'ALL_AGES'
+      }).validate(),
+      ValidationError
+    );
     await assert.rejects(
       Watchlist.build({ currentEpisode: -1, personalRating: 11 }).validate(),
       ValidationError

@@ -1,5 +1,6 @@
+const { createHash } = require('node:crypto');
 const jwt = require('jsonwebtoken');
-const { User } = require('../database/models');
+const { RevokedToken, User } = require('../database/models');
 
 function getJwtSecret() {
   if (!process.env.JWT_SECRET) {
@@ -28,8 +29,15 @@ async function authenticate(req, res, next) {
     return next(error);
   }
 
-  const id = payload && typeof payload === 'object' ? Number(payload.sub) : NaN;
-  if (!Number.isSafeInteger(id) || id < 1) {
+  const isJwtPayload = payload !== null && typeof payload === 'object';
+  const id = isJwtPayload ? Number(payload.sub) : NaN;
+  if (!Number.isSafeInteger(id) || id < 1
+    || !Number.isSafeInteger(payload.exp) || payload.exp <= 0) {
+    return res.status(401).json({ error: 'The token is invalid or expired.' });
+  }
+
+  const tokenHash = createHash('sha256').update(match[1]).digest('hex');
+  if (await RevokedToken.findByPk(tokenHash)) {
     return res.status(401).json({ error: 'The token is invalid or expired.' });
   }
 
@@ -39,6 +47,8 @@ async function authenticate(req, res, next) {
   }
 
   req.user = { id: user.id, role: user.role };
+  req.authTokenHash = tokenHash;
+  req.authTokenExpiresAt = new Date(payload.exp * 1000);
   return next();
 }
 

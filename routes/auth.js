@@ -1,7 +1,9 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const { User } = require('../database/models');
+const { Op } = require('sequelize');
+const { RevokedToken, User } = require('../database/models');
+const { authenticate } = require('../middleware/authenticate');
 const { createUser } = require('./users');
 const { readBodyFields } = require('./requestValidation');
 
@@ -42,6 +44,18 @@ router.post('/login', async (req, res) => {
   );
 
   return res.status(200).json({ token });
+});
+
+router.post('/logout', authenticate, async (req, res) => {
+  await RevokedToken.destroy({
+    where: { expiresAt: { [Op.lte]: new Date() } }
+  });
+  await RevokedToken.findOrCreate({
+    where: { tokenHash: req.authTokenHash },
+    defaults: { expiresAt: req.authTokenExpiresAt }
+  });
+
+  return res.status(204).end();
 });
 
 module.exports = router;

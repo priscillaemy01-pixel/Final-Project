@@ -5,6 +5,7 @@ function initializeModels(connection) {
   const User = require('./User')(connection, DataTypes);
   const Anime = require('./Anime')(connection, DataTypes);
   const Watchlist = require('./Watchlist')(connection, DataTypes);
+  const RevokedToken = require('./RevokedToken')(connection, DataTypes);
 
   User.hasMany(Watchlist, {
     as: 'watchlistEntries',
@@ -32,7 +33,7 @@ function initializeModels(connection) {
     onUpdate: 'CASCADE'
   });
 
-  return { User, Anime, Watchlist };
+  return { User, Anime, Watchlist, RevokedToken };
 }
 
 module.exports = {

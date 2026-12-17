@@ -1,4 +1,5 @@
 const express = require('express');
+const cors = require('cors');
 const authRoutes = require('./routes/auth');
 const animeRoutes = require('./routes/anime');
 const { router: userRoutes } = require('./routes/users');
@@ -10,6 +11,7 @@ const requestLogger = require('./middleware/requestLogger');
 const app = express();
 
 app.use(requestLogger);
+app.use(cors());
 app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => {

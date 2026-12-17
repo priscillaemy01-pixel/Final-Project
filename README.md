@@ -1,16 +1,20 @@
 # Anime Watchlist API
 
-A REST API for discovering anime and managing personal watchlists. Each anime
-has an age-suitability category, and authenticated users can track episodes,
-watch status, favorites, and personal ratings.
+A JSON REST API for browsing an anime catalog and maintaining private,
+per-account watchlists. Users can track watch status, episode progress,
+favorites, and personal ratings. The service uses Express, Sequelize, and
+SQLite, with bcrypt password hashing, JWT bearer authentication, role-based
+authorization, and token-revoking logout.
 
 ## Features
 
 - Public anime catalog reads and administrator-only catalog changes
-- Account registration, login, and JWT authentication
-- Per-user watchlists with ownership checks
+- Account registration, login, JWT authentication, and token-revoking logout
+- User and administrator roles, owner-scoped account and watchlist access
+- Per-user watchlists with status, episode progress, favorites, and ratings
 - Sequelize models backed by SQLite
-- JSON validation errors and consistent HTTP status codes
+- Request validation, structured JSON errors, and consistent HTTP status codes
+- Cross-origin requests enabled for browser-based clients
 
 ## Requirements
 
@@ -54,7 +58,27 @@ From the project root:
    before running the seed command. If unset, seeded accounts receive an
    unknown random password.
 
-5. Start the API:
+5. To import the 100-title catalog into the `anime` table, run:
+
+   ```sh
+   npm run db:import-anime
+   ```
+
+   This import is safe to rerun: matching catalog records are skipped, while
+   repeated titles with different genres or age categories are retained.
+
+6. To add the first five anime to every existing user's watchlist, run:
+
+   ```sh
+   npm run db:populate-watchlists
+   ```
+
+   New entries use `CURRENTLY_WATCHING`, start at episode 1, receive a random
+   personal rating from 1 to 10, and are not marked as favorites. The command
+   is safe to rerun: it does not duplicate entries, preserves existing
+   ratings, and assigns random ratings only where a rating is missing.
+
+7. Start the API:
 
    ```sh
    npm start
@@ -63,7 +87,7 @@ From the project root:
    The API is available at `http://localhost:3000`. The server verifies its
    database connection before it starts listening.
 
-6. Run the tests:
+8. Run the tests:
 
    ```sh
    npm test
@@ -79,6 +103,7 @@ From the project root:
 | User | `id`, `username`, `email`, `passwordHash`, `role` |
 | Anime | `id`, `title`, `genre`, `releaseDate`, `episodeCount`, `description`, `ageSuitability` |
 | Watchlist | `id`, `userId`, `animeId`, `status`, `currentEpisode`, `personalRating`, `isFavorite` |
+| Revoked token | SHA-256 token hash and token expiry |
 
 `Watchlist` links users and anime. A user can add a given anime only once.
 Deleting a user or anime cascades to its watchlist entries. Passwords are
@@ -94,15 +119,38 @@ it on protected routes as:
 Authorization: Bearer <token>
 ```
 
-New accounts always have the `user` role. The API does not provide a way to
-promote accounts; an administrator role must be granted through a trusted
-database provisioning process. Anime catalog writes and the user directory
-require an administrator. Watchlist operations are limited to the owner.
+Call `POST /api/auth/logout` with that bearer token to revoke it immediately.
+The API stores only a SHA-256 hash of the revoked token. Reuse of that token
+returns `401`; other active tokens belonging to the account are unaffected.
+
+| Role | Permissions |
+| --- | --- |
+| `user` | Read the public anime catalog; manage their own account and watchlist |
+| `admin` | All user permissions; create, update, and delete anime; list users; manage any user's account |
+
+New accounts always receive the `user` role. The API does not provide a
+role-change endpoint; an administrator role must be granted through a trusted
+database provisioning process. A user's watchlist is always scoped to the
+authenticated account, including for administrators.
+
+## CORS
+
+The API uses the `cors` middleware with its default settings. This permits
+cross-origin browser requests from any origin and supports preflight requests.
+For production deployments with a known frontend, restrict the allowed origin
+instead of leaving the default open policy.
 
 ## Endpoints
 
-All request bodies are JSON. IDs in URLs are positive integer IDs. The response
-examples below show the normal success shape; timestamps are illustrative.
+All request bodies are JSON and should use `Content-Type: application/json`.
+IDs in URLs are positive integer IDs. Protected endpoints require the
+`Authorization: Bearer <token>` header. The response examples below show the
+normal success shape; timestamps are illustrative. `204` responses have no
+response body.
+
+Registration requires a username (3–30 characters), valid email address, and
+password (at least 8 characters and no more than 72 UTF-8 bytes). Passwords are
+hashed with bcrypt. Usernames and email addresses must be unique.
 
 ### Health and authentication
 
@@ -111,6 +159,7 @@ examples below show the normal success shape; timestamps are illustrative.
 | `GET /api/health` | None | Public | `200` — `{"status":"ok"}` |
 | `POST /api/auth/register` | `username`, `email`, `password` | Public | `201` — created user, without `passwordHash` |
 | `POST /api/auth/login` | `email`, `password` | Public | `200` — `{"token":"<jwt>"}` |
+| `POST /api/auth/logout` | Bearer token | Authenticated | `204` — token revoked, empty body |
 
 ### Users
 
@@ -126,6 +175,9 @@ examples below show the normal success shape; timestamps are illustrative.
 `PUT` accepts a partial update. A supplied password must be at least 8
 characters and at most 72 UTF-8 bytes; it is hashed before storage. The `role`
 and `passwordHash` fields cannot be set through these routes.
+`GET`, `PUT`, and `DELETE /api/users/:id` require the account owner or an
+administrator. `GET /api/users` is administrator-only. Registration is public
+and always creates a regular user.
 
 Example user response:
 
@@ -150,10 +202,12 @@ Example user response:
 | `PUT /api/anime/:id` | `id`; one or more anime fields | Admin | `200` — updated anime |
 | `DELETE /api/anime/:id` | `id` path parameter | Admin | `204` — empty body |
 
-Anime fields: `title` and `genre` are strings; `releaseDate` is a `YYYY-MM-DD`
-string or `null`; `episodeCount` is a positive integer; `description` is a
-string; `ageSuitability` is one of `ALL_AGES`, `7_PLUS`, `10_PLUS`, `13_PLUS`,
-`16_PLUS`, or `18_PLUS`. `PUT` accepts a partial update.
+Anime fields: `title` and `genre` are strings; `releaseDate` may be a
+four-digit year (`YYYY`), a full `YYYY-MM-DD` date, or `null`; `episodeCount`
+is a positive integer; `description` is a string; `ageSuitability` is one of
+`ALL_AGES`, `7_PLUS`, `10_PLUS`, `13_PLUS`, `16_PLUS`, or `18_PLUS`. `PUT`
+accepts a partial update. Catalog reads are public; all catalog writes require
+an administrator bearer token.
 
 Example anime response:
 
@@ -185,6 +239,8 @@ Example anime response:
 `currentEpisode` is an integer from zero through the anime's episode count.
 `personalRating` is `null` or an integer from 1 to 10. `isFavorite` is a
 boolean. Users cannot set `userId`; it is taken from the verified JWT.
+Every watchlist read, create, update, and delete requires authentication, and
+users can only access entries they own.
 
 ### Error responses
 
@@ -216,8 +272,29 @@ Published API documentation: [Anime Watchlist API on Postman](https://priscillae
 
 Import [`postman/Anime-Watchlist-API.postman_collection.json`](./postman/Anime-Watchlist-API.postman_collection.json)
 into Postman. Set the collection's `baseUrl` variable (default
-`http://localhost:3000`). Run Register and Login to create a user and receive a
-token; the Login request saves it as `userToken`. The collection includes
-example requests and saved success responses for each resource operation.
-To try administrator-only requests, enter a valid admin JWT in `adminToken`
-after promoting an account through trusted database provisioning.
+`http://localhost:3000`). Run **Register** once for a new account, then **Login
+as user**; the request saves the JWT as `userToken`. Use **Logout user** to
+revoke it and clear the collection variable.
+
+The collection has example request bodies and saved success responses for all
+resource operations, including CRUD methods, plus example bearer-token
+configuration for protected routes. To create the supplied 100-title catalog,
+select only the **Bulk anime import** folder in Collection Runner and select
+[`postman/anime-catalog.csv`](./postman/anime-catalog.csv) as the Runner data
+file. Its **Bulk import catalog (Collection Runner)** request sends 100
+authenticated `POST /api/anime` requests; run it only
+once, since repeated titles are intentionally retained and running it again
+will create additional records. Defaults are 12 episodes for series, 1 for
+movies, generic title/genre descriptions, and age ratings mapped to the
+configured suitability enum. `releaseDate` values contain only the
+approximate original Japanese release year (`YYYY`), with no month or day.
+
+For a local database import without using Postman, run `npm run db:import-anime`
+from the project root instead. Use either the database import command or the
+Collection Runner, not both. The database importer updates existing matching
+records with the release dates and corrected episode counts, and skips them
+when rerun.
+
+Regular users cannot run the admin-only requests. To use them, provision an
+administrator through a trusted database process, then use **Login as
+administrator** to populate `adminToken`.
