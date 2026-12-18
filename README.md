@@ -16,6 +16,13 @@ authorization, and token-revoking logout.
 - Request validation, structured JSON errors, and consistent HTTP status codes
 - Cross-origin requests enabled for browser-based clients
 
+## Deployed API
+
+- **Source code:** https://github.com/priscillaemy01-pixel/Final-Project
+- **Base URL:** https://final-project-2-qcue.onrender.com
+- **Health check:** https://final-project-2-qcue.onrender.com/api/health
+  - Returns `{"status":"ok"}` when the API is running.
+
 ## Requirements
 
 - Node.js 20.17 or later
