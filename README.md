@@ -18,7 +18,7 @@ authorization, and token-revoking logout.
 
 ## Requirements
 
-- Node.js 18.11 or later
+- Node.js 20.17 or later
 - npm
 
 ## Run locally

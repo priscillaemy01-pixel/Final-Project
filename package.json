@@ -20,7 +20,7 @@
   "author": "",
   "license": "ISC",
   "engines": {
-    "node": ">=18.11"
+    "node": ">=20.17.0"
   },
   "type": "commonjs",
   "bugs": {

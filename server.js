@@ -15,7 +15,7 @@ async function startServer() {
     return;
   }
 
-  const server = app.listen(port, () => {
+  const server = app.listen(port, '0.0.0.0', () => {
     console.log(`Anime Watchlist API listening on port ${port}`);
   });
   server.on('error', (error) => {
